@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>統率者ライフカウンター</title>
-<meta name="claude:search" content="MTG(マジック:ザ・ギャザリング)の統率者戦(EDH)用ライフカウンター。2〜4人のライフ、統率者ダメージ、毒カウンターを管理できる。5色のマナカラーで各プレイヤーを区別し、対面プレイ用に上側の画面を180度回転できる。life counter app for Commander.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14120f">
 <link rel="manifest" href="manifest.webmanifest">
@@ -59,7 +58,75 @@ button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .seat.me{background:var(--card);justify-content:center;border-style:dashed;gap:4px;width:100%;height:100%}
 .seat.me:active{background:rgba(127,127,127,.2)}
 .seat b{font-family:"Cinzel","Times New Roman",serif;font-size:clamp(28px,8vmin,48px);line-height:1}
-/* ... existing code ... -->
+.seat b.lethal{color:var(--danger)}
+.seat .pm{display:flex;gap:6px;width:100%;max-width:220px}
+.seat .pm button{flex:1;min-height:44px;padding:0;font-size:20px;background:var(--card)}
+#stage{position:relative;flex:1;min-height:0;display:flex}
+#gear{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:52px;height:52px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:24px;padding:0}
+#menu{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:230px}
+.sheet button{min-height:48px;font-size:16px}
+.rollres{position:absolute;inset:0;z-index:3;border:0;border-radius:14px;background:var(--card);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.rollres .rv{font-family:"Cinzel","Times New Roman",serif;font-weight:800;font-size:clamp(48px,16vmin,120px);line-height:1}
+.rollres .rk{font-size:20px;font-weight:700}
+.rollres .rv.t{font-size:clamp(18px,5.4vmin,48px);white-space:nowrap}
+.rollres.dim{background:#6b6b6b}
+.rollres.spin{background:#c4c4c4}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.seg{display:flex;gap:4px}
+.seg button{min-width:44px}
+.hint{font-size:11px;color:var(--muted);text-align:center}
+.rollres.first{background:var(--fg);color:var(--bg)}
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <main id="grid"></main>
+  <button id="gear" aria-label="設定">⚙</button>
+</div>
+<div id="cmdp" class="panel" hidden></div>
+<div id="menu" hidden>
+  <div class="sheet">
+    <div class="srow"><span>人数</span><div class="seg"><button data-h="n2">2</button><button data-h="n3">3</button><button data-h="n4">4</button></div></div>
+    <div class="srow"><span>初期ライフ</span><div class="seg"><button data-h="s20">20</button><button data-h="s30">30</button><button data-h="s40">40</button></div></div>
+    <small class="hint">人数・初期ライフを変えると、数値がリセットされます</small>
+    <button id="mReset">リセット</button>
+    <button id="mDice">ルーレット</button>
+    <button id="mBgm">BGM:ON</button>
+    <button id="mSound">効果音:ON</button>
+    <button id="mClose">閉じる</button>
+  </div>
+</div>
+<script>
+const KEY='edh-life-v1';
+let S=load(), open=-1;
+
+function def(n,start){
+  return {n:n,start:start,ps:Array.from({length:n},(_,i)=>({name:'P'+(i+1),life:start,poison:0,cmd:Array(n).fill(0)}))};
+}
+function load(){
+  try{const r=localStorage.getItem(KEY); if(r){const o=JSON.parse(r); if(o&&o.ps&&o.ps.length===o.n) return o;}}catch(e){}
+  return def(4,40);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function isDead(p){return p.life<=0||p.poison>=10||p.cmd.some(v=>v>=21);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function render(){
+  const g=document.getElementById('grid');
+  g.className='n'+S.n;
+  g.innerHTML=S.ps.map((p,i)=>{
+    let h='<div class="card c'+i+(isDead(p)?' dead':'')+'">';
+    h+='<input class="name" data-name="'+i+'" value="'+esc(p.name)+'" maxlength="12" aria-label="プレイヤー名">';
+    h+='<div class="lifebox"><button class="zone" data-i="'+i+'" data-z="-1" aria-label="ライフを1減らす">−</button><div class="life">'+p.life+'</div><button class="zone" data-i="'+i+'" data-z="1" aria-label="ライフを1増やす">+</button></div>';
+    h+='<div class="sub"><button data-a="open" data-i="'+i+'">統率者ダメージ</button>';
+    h+='<span class="pz">毒 <button data-a="poison" data-i="'+i+'" data-d="-1">−</button><b>'+p.poison+'</b><button data-a="poison" data-i="'+i+'" data-d="1">+</button></span></div>';
+    if(roll){const hl=(i===roll.cur); h+='<button class="rollres'+(roll.spin?(hl?' spin':' dim'):(hl?' first':''))+'" data-a="rollclose" data-i="'+i+'">'+((hl&&!roll.spin)?'<span class="rv t">イチバーン！</span>':'')+'</button>';}
+    return h+'</div>';
+  }).join('');
+
   const cp=document.getElementById('cmdp');
   if(open>=0&&S.ps[open]){
     const p=S.ps[open];
@@ -73,6 +140,7 @@ button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
   }else{
     cp.hidden=true; cp.innerHTML='';
   }
+
   document.querySelectorAll('[data-h]').forEach(b=>{
     const k=b.dataset.h;
     b.classList.toggle('on',(k==='n'+S.n)||(k==='s'+S.start)||(k==='rot'&&S.rot));
