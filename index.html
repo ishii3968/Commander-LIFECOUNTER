@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<title>統率者ライフカウンター</title>
+<title>EDHLifeCounter</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14120f">
 <link rel="manifest" href="manifest.webmanifest">
@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="ライフ">
+<meta name="apple-mobile-web-app-title" content="EDHLifeCounter">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
 <style>
@@ -51,6 +51,10 @@ button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .dead{filter:grayscale(1);opacity:.75}
 .dead .life{color:var(--danger)}
 .dead::after{content:"敗北";position:absolute;top:6px;right:8px;font-weight:700;color:var(--danger)}
+.monarch{box-shadow:inset 0 0 0 4px #ffd700, 0 0 14px rgba(255,215,0,.6);border-color:#ffd700}
+.monarch::before{content:"統治者";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(36px,13vmin,88px);font-weight:900;color:rgba(255,255,255,.20);letter-spacing:.08em;pointer-events:none;white-space:nowrap}
+.crown{position:absolute;top:6px;left:6px;z-index:2;width:32px;height:32px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;font-size:16px;opacity:.55;transition:all .15s}
+.crown.on{opacity:1;background:#ffd700;border-color:#fff;box-shadow:0 0 8px rgba(255,215,0,.85);transform:scale(1.08)}
 .panel{position:fixed;inset:0;z-index:15;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;justify-content:center}
 .panel.flip{transform:rotate(180deg)}
 .panel[hidden]{display:none}
@@ -109,10 +113,10 @@ const KEY='edh-life-v1';
 let S=load(), open=-1;
 
 function def(n,start){
-  return {n:n,start:start,ps:Array.from({length:n},(_,i)=>({name:'P'+(i+1),life:start,poison:0,cmd:Array(n).fill(0)}))};
+  return {n:n,start:start,monarch:-1,ps:Array.from({length:n},(_,i)=>({name:'P'+(i+1),life:start,poison:0,cmd:Array(n).fill(0)}))};
 }
 function load(){
-  try{const r=localStorage.getItem(KEY); if(r){const o=JSON.parse(r); if(o&&o.ps&&o.ps.length===o.n) return o;}}catch(e){}
+  try{const r=localStorage.getItem(KEY); if(r){const o=JSON.parse(r); if(o&&o.ps&&o.ps.length===o.n){if(o.monarch===undefined)o.monarch=-1; return o;}}}catch(e){}
   return def(4,40);
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
@@ -123,7 +127,9 @@ function render(){
   const g=document.getElementById('grid');
   g.className='n'+S.n;
   g.innerHTML=S.ps.map((p,i)=>{
-    let h='<div class="card c'+i+(isDead(p)?' dead':'')+'">';
+    const isM=(S.monarch===i);
+    let h='<div class="card c'+i+(isDead(p)?' dead':'')+(isM?' monarch':'')+'">';
+    h+='<button class="crown'+(isM?' on':'')+'" data-a="monarch" data-i="'+i+'" aria-label="統治者">👑</button>';
     h+='<input class="name" data-name="'+i+'" value="'+esc(p.name)+'" maxlength="12" aria-label="プレイヤー名">';
     h+='<div class="lifebox"><button class="zone" data-i="'+i+'" data-z="-1" aria-label="ライフを1減らす">−</button><div class="life">'+p.life+'</div><button class="zone" data-i="'+i+'" data-z="1" aria-label="ライフを1増やす">+</button></div>';
     h+='<div class="sub"><button data-a="open" data-i="'+i+'">統率者ダメージ</button>';
@@ -172,6 +178,7 @@ document.body.addEventListener('click',e=>{
   else if(a==='open') open=i;
   else if(a==='close') open=-1;
   else if(a==='rollclose'){ if(roll&&!roll.spin) roll=null; }
+  else if(a==='monarch'){ S.monarch=(S.monarch===i?-1:i); }
   save(); render();
 });
 let hold=null;
