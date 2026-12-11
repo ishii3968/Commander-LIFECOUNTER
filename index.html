@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>統率者ライフカウンター</title>
+<meta name="claude:search" content="MTG(マジック:ザ・ギャザリング)の統率者戦(EDH)用ライフカウンター。2〜4人のライフ、統率者ダメージ、毒カウンターを管理できる。5色のマナカラーで各プレイヤーを区別し、対面プレイ用に上側の画面を180度回転できる。life counter app for Commander.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14120f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ライフ">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&display=swap">
+<style>
+:root{--bg:#e9e6df;--fg:#1c1a17;--muted:#6b665d;--card:#f7f5f0;--line:#cfc9bc;--danger:#b3261e;
+--w:#e8dca8;--u:#a9c8e8;--b:#b9aec4;--r:#efb3a0;--g:#b4d6a8;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14120f;--fg:#efe9dc;--muted:#a39b8a;--card:#211e19;--line:#3a352c;--danger:#ff8a80;
+--w:#4a4426;--u:#233a52;--b:#37304a;--r:#58291f;--g:#27422a}}
+:root[data-theme="dark"]{--bg:#14120f;--fg:#efe9dc;--muted:#a39b8a;--card:#211e19;--line:#3a352c;--danger:#ff8a80;
+--w:#4a4426;--u:#233a52;--b:#37304a;--r:#58291f;--g:#27422a}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;display:flex;flex-direction:column;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#grid{flex:1;min-height:0;display:grid;gap:8px;padding:8px}
+#grid.n2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+#grid.n3,#grid.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+#grid.n3 .card:nth-child(3){grid-column:1 / 3}
+.card{position:relative;border-radius:14px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px;min-height:0;overflow:hidden}
+.c0{background:var(--w)}.c1{background:var(--u)}.c2{background:var(--b)}.c3{background:var(--r)}
+.name{width:70%;text-align:center;background:transparent;border:0;border-bottom:1px dashed var(--line);color:inherit;font:inherit;font-size:14px;padding:2px}
+.life{font-family:"Cinzel","Times New Roman",serif;font-weight:800;font-size:clamp(48px,16vmin,120px);line-height:1;font-variant-numeric:tabular-nums}
+.lifebox{position:relative;display:flex;width:100%;flex:1;min-height:0;align-items:stretch}
+.lifebox .life{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.zone{flex:1;border:0;border-radius:10px;background:transparent;font-size:32px;color:var(--muted);touch-action:none;padding:0 14px}
+.zone:first-child{text-align:left}
+.zone:last-child{text-align:right}
+.zone:active{background:rgba(127,127,127,.2)}
+.sub{display:flex;gap:8px;align-items:center;font-size:13px}
+.sub .pz{display:flex;gap:4px;align-items:center}
+.sub button{min-height:36px;background:var(--card)}
+.dead{filter:grayscale(1);opacity:.75}
+.dead .life{color:var(--danger)}
+.dead::after{content:"敗北";position:absolute;top:6px;right:8px;font-weight:700;color:var(--danger)}
+.panel{position:absolute;inset:0;background:var(--card);padding:10px;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.panel h3{margin:0 0 2px;font-size:12px;text-align:center}
+.mini{flex:1;min-height:0;display:grid;gap:6px}
+.mini.n2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+.mini.n3,.mini.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+.mini.n3 .seat:nth-child(3){grid-column:1 / 3}
+.seat{display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:4px;min-height:0;font-size:12px}
+.seat.me{opacity:.45;justify-content:center;border-style:dashed}
+.seat b{font-size:22px;line-height:1}
+.seat b.lethal{color:var(--danger)}
+.seat .pm{display:flex;gap:4px;width:100%}
+.seat .pm button{flex:1;min-height:32px;padding:0}
+.cr{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cr b{font-size:20px;min-width:28px;text-align:center}
+.cr b.lethal{color:var(--danger)}
+.cr button{min-width:40px;min-height:40px}
+#stage{position:relative;flex:1;min-height:0;display:flex}
+#gear{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;width:52px;height:52px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:24px;padding:0}
+#menu{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+#menu[hidden]{display:none}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:230px}
+.sheet button{min-height:48px;font-size:16px}
+.rollres{position:absolute;inset:0;z-index:3;border:0;border-radius:14px;background:var(--card);color:var(--fg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.rollres .rv{font-family:"Cinzel","Times New Roman",serif;font-weight:800;font-size:clamp(48px,16vmin,120px);line-height:1}
+.rollres .rk{font-size:20px;font-weight:700}
+.rollres .rv.t{font-size:clamp(18px,5.4vmin,48px);white-space:nowrap}
+.rollres.dim{background:#6b6b6b}
+.rollres.spin{background:#c4c4c4}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}
+.seg{display:flex;gap:4px}
+.seg button{min-width:44px}
+.hint{font-size:11px;color:var(--muted);text-align:center}
+.rollres.first{background:var(--fg);color:var(--bg)}
+</style>
+</head>
+<body>
+
+  
+  
+
+<div id="stage">
+  <main id="grid"></main>
+  <button id="gear" aria-label="設定">⚙</button>
+</div>
+<div id="menu" hidden>
+  <div class="sheet">
+    <div class="srow"><span>人数</span><div class="seg"><button data-h="n2">2</button><button data-h="n3">3</button><button data-h="n4">4</button></div></div>
+    <div class="srow"><span>初期ライフ</span><div class="seg"><button data-h="s20">20</button><button data-h="s30">30</button><button data-h="s40">40</button></div></div>
+    <small class="hint">人数・初期ライフを変えると、数値がリセットされます</small>
+    <button id="mReset">リセット</button>
+    <button id="mDice">ルーレット</button>
+    <button id="mBgm">BGM:ON</button>
+    <button id="mSound">効果音:ON</button>
+    <button id="mClose">閉じる</button>
+  </div>
+</div>
+<script>
+const KEY='edh-life-v1';
+let S=load(), open=-1;
+
+function def(n,start){
+  return {n:n,start:start,ps:Array.from({length:n},(_,i)=>({name:'P'+(i+1),life:start,poison:0,cmd:Array(n).fill(0)}))};
+}
+function load(){
+  try{const r=localStorage.getItem(KEY); if(r){const o=JSON.parse(r); if(o&&o.ps&&o.ps.length===o.n) return o;}}catch(e){}
+  return def(4,40);
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function isDead(p){return p.life<=0||p.poison>=10||p.cmd.some(v=>v>=21);}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function render(){
+  const g=document.getElementById('grid');
+  g.className='n'+S.n;
+  g.innerHTML=S.ps.map((p,i)=>{
+    let h='<div class="card c'+i+(isDead(p)?' dead':'')+'">';
+    h+='<input class="name" data-name="'+i+'" value="'+esc(p.name)+'" maxlength="12" aria-label="プレイヤー名">';
+    h+='<div class="lifebox"><button class="zone" data-i="'+i+'" data-z="-1" aria-label="ライフを1減らす">−</button><div class="life">'+p.life+'</div><button class="zone" data-i="'+i+'" data-z="1" aria-label="ライフを1増やす">+</button></div>';
+    
+    h+='<div class="sub"><button data-a="open" data-i="'+i+'">統率者ダメージ</button>';
+    h+='<span class="pz">毒 <button data-a="poison" data-i="'+i+'" data-d="-1">−</button><b>'+p.poison+'</b><button data-a="poison" data-i="'+i+'" data-d="1">+</button></span></div>';
+    if(open===i){
+      h+='<div class="panel"><h3>'+esc(p.name)+' が受けた統率者ダメージ</h3><div class="mini n'+S.n+'">';
+      S.ps.forEach((q,j)=>{
+        if(j===i){h+='<div class="seat me">自分</div>'; return;}
+        h+='<div class="seat"><span>'+esc(q.name)+'</span><b class="'+(p.cmd[j]>=21?'lethal':'')+'">'+p.cmd[j]+'</b><span class="pm"><button data-a="cmd" data-i="'+i+'" data-j="'+j+'" data-d="-1">−</button><button data-a="cmd" data-i="'+i+'" data-j="'+j+'" data-d="1">+</button></span></div>';
+      });
+      h+='</div><button data-a="close">閉じる</button></div>';
+    }
+    if(roll){const hl=(i===roll.cur); h+='<button class="rollres'+(roll.spin?(hl?' spin':' dim'):(hl?' first':''))+'" data-a="rollclose" data-i="'+i+'">'+((hl&&!roll.spin)?'<span class="rv t">イチバーン！</span>':'')+'</button>';}
+    return h+'</div>';
+  }).join('');
+  document.querySelectorAll('[data-h]').forEach(b=>{
+    const k=b.dataset.h;
+    b.classList.toggle('on',(k==='n'+S.n)||(k==='s'+S.start)||(k==='rot'&&S.rot));
+  });
+}
+
+document.getElementById('grid').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b||!b.dataset.a) return;
+  const a=b.dataset.a, i=+b.dataset.i, d=+b.dataset.d, p=S.ps[i];
+  if(a==='life') p.life+=d;
+  else if(a==='poison') p.poison=Math.max(0,p.poison+d);
+  else if(a==='cmd'){
+    const j=+b.dataset.j, next=Math.max(0,p.cmd[j]+d);
+    const dl=next-p.cmd[j]; p.life-=dl; p.cmd[j]=next;
+    if(dl>0) sfx('hurt'); else if(dl<0) sfx('heal');
+  }
+  else if(a==='open') open=i;
+  else if(a==='close') open=-1;
+  else if(a==='rollclose'){ if(roll&&!roll.spin) roll=null; }
+  save(); render();
+});
+let hold=null;
+document.getElementById('grid').addEventListener('pointerdown',e=>{
+  const z=e.target.closest('.zone'); if(!z) return;
+  e.preventDefault();
+  const i=+z.dataset.i, d=+z.dataset.z, el=z.closest('.card').querySelector('.life');
+  const step=()=>{S.ps[i].life+=d; el.textContent=S.ps[i].life; sfx(d<0?'hurt':'heal');};
+  step();
+  let n=0;
+  hold={t:setTimeout(function loop(){step(); n++; hold.t=setTimeout(loop,n>10?60:150);},450)};
+});
+function endHold(){ if(!hold) return; clearTimeout(hold.t); hold=null; save(); render(); }
+window.addEventListener('pointerup',endHold);
+window.addEventListener('pointercancel',endHold);
+document.getElementById('grid').addEventListener('change',e=>{
+  if(e.target.dataset.name!==undefined){S.ps[+e.target.dataset.name].name=e.target.value||'P'+(+e.target.dataset.name+1); save(); render();}
+});
+
+document.body.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-h]'); if(!b) return;
+  const k=b.dataset.h; open=-1; roll=null;
+  if(k[0]==='n') S=def(+k.slice(1),S.start);
+  else if(k[0]==='s') S=def(S.n,+k.slice(1));
+  save(); render();
+});
+let roll=null, rollTimer=null, rollEnd=null, mArmed=false, mTimer=null;
+const menu=document.getElementById('menu'), mReset=document.getElementById('mReset');
+
+function closeMenu(){
+  menu.hidden=true; clearTimeout(mTimer); mArmed=false; mReset.textContent='リセット';
+}
+function startRoll(){
+  const n=S.n, win=Math.floor(Math.random()*n), start=Math.floor(Math.random()*n);
+  const steps=n*(2+Math.floor(Math.random()*2))+((win-start+n)%n);
+  roll={win:win,cur:start,spin:true};
+  open=-1; clearTimeout(rollEnd);
+  let t=0;
+  const tick=()=>{
+    if(!roll) return;
+    if(t>=steps){roll.cur=win; roll.spin=false; render(); return;}
+    t++; roll.cur=(start+t)%n; render();
+    rollEnd=setTimeout(tick,70+t*t*1.2);
+  };
+  render();
+  rollEnd=setTimeout(tick,300);
+}
+
+document.getElementById('gear').addEventListener('click',()=>{menu.hidden=false;});
+document.getElementById('mClose').addEventListener('click',closeMenu);
+menu.addEventListener('click',e=>{if(e.target===menu) closeMenu();});
+document.getElementById('mDice').addEventListener('click',()=>{closeMenu(); startRoll();});
+mReset.addEventListener('click',()=>{
+  if(!mArmed){
+    mArmed=true; mReset.textContent='もう一度タップで確定';
+    mTimer=setTimeout(()=>{mArmed=false; mReset.textContent='リセット';},3000);
+    return;
+  }
+  const names=S.ps.map(p=>p.name);
+  S=def(S.n,S.start);
+  S.ps.forEach((p,i)=>p.name=names[i]);
+  open=-1; roll=null; save(); render(); closeMenu();
+});
+let actx=null, muted=false;
+const lastSnd={hurt:0,heal:0};
+try{muted=localStorage.getItem('edh-mute')==='1';}catch(e){}
+
+function ac(){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==='suspended') actx.resume();
+    return actx;
+  }catch(e){return null;}
+}
+['touchend','click'].forEach(ev=>window.addEventListener(ev,()=>{ac();},{passive:true}));
+
+function sfx(kind){
+  if(muted) return;
+  const now=performance.now(), gap=kind==='heal'?220:110;
+  if(now-lastSnd[kind]<gap) return;
+  lastSnd[kind]=now;
+  const c=ac(); if(!c) return;
+  const t=c.currentTime;
+  if(kind==='hurt'){
+    // 打撃音: 低い「ドスッ」という音 + 短い衝撃ノイズ
+    const f0=160*(0.9+Math.random()*0.2);
+    const o=c.createOscillator(); o.type='sine';
+    o.frequency.setValueAtTime(f0,t);
+    o.frequency.exponentialRampToValueAtTime(45,t+0.12);
+    const g=c.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.9,t+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t+0.2);
+    const nb=c.createBuffer(1,Math.floor(c.sampleRate*0.09),c.sampleRate), d=nb.getChannelData(0);
+    for(let k=0;k<d.length;k++) d[k]=(Math.random()*2-1)*Math.pow(1-k/d.length,3);
+    const ns=c.createBufferSource(); ns.buffer=nb;
+    const nf=c.createBiquadFilter(); nf.type='lowpass'; nf.frequency.value=1800;
+    const ng=c.createGain(); ng.gain.value=0.6;
+    ns.connect(nf); nf.connect(ng); ng.connect(c.destination); ns.start(t);
+  } else {
+    // 回復: ド・ミ・ソ・ドと上がるキラキラした音
+    [523.25,659.25,783.99,1046.5].forEach((f,k)=>{
+      const s=t+k*0.07;
+      [['triangle',f,0.28],['sine',f*2,0.08]].forEach(([type,fr,vol])=>{
+        const o=c.createOscillator(); o.type=type; o.frequency.value=fr;
+        const g=c.createGain();
+        g.gain.setValueAtTime(0.0001,s);
+        g.gain.exponentialRampToValueAtTime(vol,s+0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001,s+0.35);
+        o.connect(g); g.connect(c.destination);
+        o.start(s); o.stop(s+0.4);
+      });
+    });
+  }
+}
+
+const mSound=document.getElementById('mSound');
+function soundLabel(){mSound.textContent='効果音:'+(muted?'OFF':'ON');}
+soundLabel();
+mSound.addEventListener('click',()=>{
+  muted=!muted;
+  try{localStorage.setItem('edh-mute',muted?'1':'0');}catch(e){}
+  soundLabel(); sfx('heal');
+});
+
+// ---- BGM(ブラウザ内で自動生成してループ再生) ----
+let bgmOn=true, bgmRun=false, bgmBus=null, bgmTimer=null, bgmNext=0, bgmStep=0;
+try{bgmOn=localStorage.getItem('edh-bgm')!=='0';}catch(e){}
+const BGM_CH=[
+  {b:45,t:[57,60,64,69]},{b:41,t:[53,57,60,65]},{b:48,t:[55,60,64,67]},{b:43,t:[55,59,62,67]},
+  {b:45,t:[57,60,64,69]},{b:41,t:[53,57,60,65]},{b:38,t:[53,57,62,65]},{b:40,t:[52,56,59,64]}
+];
+const ARP=[0,1,2,3,2,1,2,1], BEAT8=0.375;
+const mf=m=>440*Math.pow(2,(m-69)/12);
+
+function bgmSetup(c){
+  if(bgmBus) return bgmBus;
+  const out=c.createGain(); out.gain.value=0.45; out.connect(c.destination);
+  const dly=c.createDelay(1); dly.delayTime.value=BEAT8*2;
+  const fb=c.createGain(); fb.gain.value=0.35;
+  const wet=c.createGain(); wet.gain.value=0.3;
+  dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(out);
+  bgmBus={out:out,dly:dly};
+  return bgmBus;
+}
+function tone(c,type,f,t0,dur,vol,att,rel,dests,detune,lp){
+  const o=c.createOscillator(); o.type=type; o.frequency.value=f;
+  if(detune) o.detune.value=detune;
+  const g=c.createGain();
+  g.gain.setValueAtTime(0.0001,t0);
+  g.gain.exponentialRampToValueAtTime(vol,t0+att);
+  g.gain.setValueAtTime(vol,t0+Math.max(att,dur-rel));
+  g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+  let node=g;
+  o.connect(g);
+  if(lp){const fl=c.createBiquadFilter(); fl.type='lowpass'; fl.frequency.value=lp; g.connect(fl); node=fl;}
+  dests.forEach(d=>node.connect(d));
+  o.start(t0); o.stop(t0+dur+0.05);
+}
+function bgmSched(){
+  const c=actx; if(!c||!bgmRun) return;
+  const bus=bgmBus;
+  while(bgmNext<c.currentTime+0.6){
+    const ch=BGM_CH[Math.floor(bgmStep/8)%BGM_CH.length], s=bgmStep%8, t=bgmNext;
+    if(s===0){
+      tone(c,'sine',mf(ch.b),t,BEAT8*8+0.2,0.2,0.05,0.6,[bus.out]);
+      ch.t.slice(0,3).forEach((m,k)=>tone(c,'sawtooth',mf(m),t,BEAT8*8+0.8,0.035,0.9,1.2,[bus.out],(k-1)*8,900));
+    }
+    tone(c,'triangle',mf(ch.t[ARP[s]]+12),t,0.7,0.075,0.01,0.65,[bus.out,bus.dly]);
+    bgmNext+=BEAT8; bgmStep++;
+  }
+}
+function startBgm(){
+  if(!bgmOn||bgmRun) return;
+  const c=ac(); if(!c) return;
+  const bus=bgmSetup(c);
+  bus.out.gain.cancelScheduledValues(c.currentTime);
+  bus.out.gain.setTargetAtTime(0.45,c.currentTime,0.05);
+  bgmRun=true; bgmNext=c.currentTime+0.1; bgmStep=0;
+  clearInterval(bgmTimer); bgmTimer=setInterval(bgmSched,200); bgmSched();
+}
+function stopBgm(){
+  bgmRun=false; clearInterval(bgmTimer);
+  if(actx&&bgmBus) bgmBus.out.gain.setTargetAtTime(0,actx.currentTime,0.1);
+}
+['touchend','click'].forEach(ev=>window.addEventListener(ev,()=>{startBgm();},{passive:true}));
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) stopBgm(); else if(bgmOn) startBgm();
+});
+
+const mBgm=document.getElementById('mBgm');
+function bgmLabel(){mBgm.textContent='BGM:'+(bgmOn?'ON':'OFF');}
+bgmLabel();
+mBgm.addEventListener('click',()=>{
+  bgmOn=!bgmOn;
+  try{localStorage.setItem('edh-bgm',bgmOn?'1':'0');}catch(e){}
+  bgmLabel();
+  if(bgmOn) startBgm(); else stopBgm();
+});
+
+render();
+if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});}
+</script>
+</body>
+</html>
