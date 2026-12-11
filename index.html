@@ -48,18 +48,20 @@ button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 .dead{filter:grayscale(1);opacity:.75}
 .dead .life{color:var(--danger)}
 .dead::after{content:"敗北";position:absolute;top:6px;right:8px;font-weight:700;color:var(--danger)}
-.panel{position:absolute;inset:0;background:var(--card);padding:10px;display:flex;flex-direction:column;gap:6px;justify-content:center}
-.panel h3{margin:0 0 2px;font-size:12px;text-align:center}
-.mini{flex:1;min-height:0;display:grid;gap:6px}
+.panel{position:fixed;inset:0;z-index:15;background:var(--bg);padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;justify-content:center}
+.panel[hidden]{display:none}
+.panel h3{margin:0 0 2px;font-size:15px;text-align:center}
+.mini{flex:1;min-height:0;display:grid;gap:8px}
 .mini.n2{grid-template-columns:1fr;grid-template-rows:1fr 1fr}
 .mini.n3,.mini.n4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .mini.n3 .seat:nth-child(3){grid-column:1 / 3}
-.seat{display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:4px;min-height:0;font-size:12px}
-.seat.me{opacity:.45;justify-content:center;border-style:dashed}
-.seat b{font-size:22px;line-height:1}
+.seat{display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:14px;padding:8px;min-height:0;font-size:14px}
+.seat.me{background:var(--card);justify-content:center;border-style:dashed;gap:6px}
+.seat.me .xbtn{width:56px;height:56px;border-radius:50%;font-size:28px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;background:var(--bg);border:1px solid var(--line)}
+.seat b{font-family:"Cinzel","Times New Roman",serif;font-size:clamp(28px,8vmin,48px);line-height:1}
 .seat b.lethal{color:var(--danger)}
-.seat .pm{display:flex;gap:4px;width:100%}
-.seat .pm button{flex:1;min-height:32px;padding:0}
+.seat .pm{display:flex;gap:6px;width:100%;max-width:220px}
+.seat .pm button{flex:1;min-height:44px;font-size:20px;padding:0;background:var(--card)}
 .cr{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .cr b{font-size:20px;min-width:28px;text-align:center}
 .cr b.lethal{color:var(--danger)}
@@ -85,13 +87,11 @@ button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
 </head>
 <body>
 
-  
-  
-
 <div id="stage">
   <main id="grid"></main>
   <button id="gear" aria-label="設定">⚙</button>
 </div>
+<div id="cmdp" class="panel" hidden></div>
 <div id="menu" hidden>
   <div class="sheet">
     <div class="srow"><span>人数</span><div class="seg"><button data-h="n2">2</button><button data-h="n3">3</button><button data-h="n4">4</button></div></div>
@@ -129,24 +129,29 @@ function render(){
     
     h+='<div class="sub"><button data-a="open" data-i="'+i+'">統率者ダメージ</button>';
     h+='<span class="pz">毒 <button data-a="poison" data-i="'+i+'" data-d="-1">−</button><b>'+p.poison+'</b><button data-a="poison" data-i="'+i+'" data-d="1">+</button></span></div>';
-    if(open===i){
-      h+='<div class="panel"><h3>'+esc(p.name)+' が受けた統率者ダメージ</h3><div class="mini n'+S.n+'">';
-      S.ps.forEach((q,j)=>{
-        if(j===i){h+='<div class="seat me">自分</div>'; return;}
-        h+='<div class="seat"><span>'+esc(q.name)+'</span><b class="'+(p.cmd[j]>=21?'lethal':'')+'">'+p.cmd[j]+'</b><span class="pm"><button data-a="cmd" data-i="'+i+'" data-j="'+j+'" data-d="-1">−</button><button data-a="cmd" data-i="'+i+'" data-j="'+j+'" data-d="1">+</button></span></div>';
-      });
-      h+='</div><button data-a="close">閉じる</button></div>';
-    }
     if(roll){const hl=(i===roll.cur); h+='<button class="rollres'+(roll.spin?(hl?' spin':' dim'):(hl?' first':''))+'" data-a="rollclose" data-i="'+i+'">'+((hl&&!roll.spin)?'<span class="rv t">イチバーン！</span>':'')+'</button>';}
     return h+'</div>';
   }).join('');
+  const cp=document.getElementById('cmdp');
+  if(open>=0&&S.ps[open]){
+    const p=S.ps[open];
+    let ph='<h3>'+esc(p.name)+' が受けた統率者ダメージ</h3><div class="mini n'+S.n+'">';
+    S.ps.forEach((q,j)=>{
+      if(j===open){ph+='<div class="seat me"><span>自分</span><button class="xbtn" data-a="close" aria-label="閉じる">×</button></div>'; return;}
+      ph+='<div class="seat c'+j+'"><span>'+esc(q.name)+'</span><b class="'+(p.cmd[j]>=21?'lethal':'')+'">'+p.cmd[j]+'</b><span class="pm"><button data-a="cmd" data-i="'+open+'" data-j="'+j+'" data-d="-1">−</button><button data-a="cmd" data-i="'+open+'" data-j="'+j+'" data-d="1">+</button></span></div>';
+    });
+    ph+='</div>';
+    cp.innerHTML=ph; cp.hidden=false;
+  }else{
+    cp.hidden=true; cp.innerHTML='';
+  }
   document.querySelectorAll('[data-h]').forEach(b=>{
     const k=b.dataset.h;
     b.classList.toggle('on',(k==='n'+S.n)||(k==='s'+S.start)||(k==='rot'&&S.rot));
   });
 }
 
-document.getElementById('grid').addEventListener('click',e=>{
+document.body.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||!b.dataset.a) return;
   const a=b.dataset.a, i=+b.dataset.i, d=+b.dataset.d, p=S.ps[i];
   if(a==='life') p.life+=d;
