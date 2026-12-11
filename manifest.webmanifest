@@ -1,6 +1,6 @@
 {
   "name": "統率者ライフカウンター",
-  "short_name": "ライフ",
+  "short_name": "EDHLifeCounter",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
